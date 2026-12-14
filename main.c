@@ -18,11 +18,52 @@
 /* ------------------- game configuration (edit to retune the puzzle) ---------- */
 #define TIME_LIMIT_S      99
 #define PENALTY_S         5
-static const char   KEY_CODE[4]  = { '2', '4', 'A', '7' };
-static const u8     SW_TARGET    = 0x6;                        /* SW2,SW1 up */
-static const jdir_t JOY_SEQ[4]   = { DIR_LEFT, DIR_UP, DIR_RIGHT, DIR_DOWN };
-#define GYRO_TARGET_MDEG  90000
+#define RANDOMIZE         1        /* 1 = new random puzzle every game, 0 = fixed puzzle below */
 #define GYRO_TOL_MDEG     10000
+
+/* The puzzle for the CURRENT game. These are the fixed defaults used when RANDOMIZE is 0;
+ * new_game_config() overwrites them at the start of each game when RANDOMIZE is 1. */
+static char   key_code[5]   = "24A7";    /* what must be typed on the keypad                       */
+static int    key_len       = 4;         /* 4 = type 4 hex digits shown on screen                  */
+static int    key_bin       = 0;         /* 1 = screen shows 8 binary bits, type the 2 hex digits  */
+static u8     key_val       = 0;         /* the 8-bit value behind key_bin                         */
+static u8     sw_target     = 0x6;       /* SW3..0 pattern; 0x6 = SW2,SW1 up                       */
+static int    sw_hex        = 0;         /* 0 = screen shows it in decimal, 1 = in hex             */
+static jdir_t joy_seq[4]    = { DIR_LEFT, DIR_UP, DIR_RIGHT, DIR_DOWN };
+static int    gyro_target_deg = 90;      /* turn this far (either direction) */
+
+/* ---- tiny PRNG (xorshift32). Seeded from the free-running timer when a game starts, so the
+ * random puzzle depends on how long the player stared at the title screen. ---- */
+static u32 rng = 0x2545F491u;
+static u32 rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+
+static void new_game_config(void)
+{
+#if RANDOMIZE
+    static const char hexd[] = "0123456789ABCDEF";
+    int i;
+    rng ^= (u32)pb_now_us() * 2654435761u;
+    if (rng == 0) rng = 1;
+    for (i = 0; i < 8; i++) rnd();                       /* warm up */
+
+    key_bin = (int)(rnd() & 1);
+    if (key_bin) {                                       /* binary -> hex challenge */
+        key_val = (u8)rnd();
+        key_len = 2;
+        key_code[0] = hexd[key_val >> 4];
+        key_code[1] = hexd[key_val & 0xF];
+        key_code[2] = 0;
+    } else {                                             /* copy-the-code challenge */
+        key_len = 4;
+        for (i = 0; i < 4; i++) key_code[i] = hexd[rnd() & 0xF];
+        key_code[4] = 0;
+    }
+    sw_hex    = (int)(rnd() & 1);                        /* decimal -> binary, or hex -> binary */
+    sw_target = (u8)(1 + rnd() % 15);                    /* 1..15 */
+    for (i = 0; i < 4; i++) joy_seq[i] = (jdir_t)(DIR_LEFT + rnd() % 4);
+    gyro_target_deg = 45 * (int)(1 + rnd() % 4);         /* 45, 90, 135 or 180 */
+#endif
+}
 #define GYRO_HOLD_MS      1000
 
 /* ------------------- state ---------------------------------------------------- */
@@ -61,7 +102,7 @@ static void enter_state(state_t s)
         remaining_s = TIME_LIMIT_S; jstk_led(0, 0, 40);
         break;
     case ST_KEYPAD:
-        if (!running) { running = 1; t_start_ms = pb_now_ms(); }
+        if (!running) { new_game_config(); running = 1; t_start_ms = pb_now_ms(); }
         entry_len = 0; entry[0] = 0; jstk_led(0, 30, 0);
         break;
     case ST_SWITCH: break;
@@ -99,10 +140,10 @@ static void step(u32 btn_edge, u32 sw)
     case ST_KEYPAD: {
         char k = kypd_poll();
         if (btn_edge & 2) { entry_len = 0; entry[0] = 0; }
-        if (k && entry_len < 4) {
+        if (k && entry_len < key_len) {
             entry[entry_len++] = k; entry[entry_len] = 0;
-            if (entry_len == 4) {
-                if (memcmp(entry, KEY_CODE, 4) == 0) next_stage();
+            if (entry_len == key_len) {
+                if (memcmp(entry, key_code, key_len) == 0) next_stage();
                 else { penalty("WRONG CODE -5S"); entry_len = 0; entry[0] = 0; }
             }
         }
@@ -110,7 +151,7 @@ static void step(u32 btn_edge, u32 sw)
 
     case ST_SWITCH:
         if (btn_edge & 1) {
-            if ((sw & 0xF) == SW_TARGET) next_stage();
+            if ((sw & 0xF) == sw_target) next_stage();
             else penalty("WRONG SWITCHES -5S");
         }
         break;
@@ -122,7 +163,7 @@ static void step(u32 btn_edge, u32 sw)
             jstk2_read(&j, 0, 30, 0);
             d = jstk2_dir(&j);
             if (d != DIR_NONE && joy_last == DIR_NONE) {
-                if (d == JOY_SEQ[joy_idx]) { if (++joy_idx == 4) next_stage(); }
+                if (d == joy_seq[joy_idx]) { if (++joy_idx == 4) next_stage(); }
                 else { joy_idx = 0; penalty("WRONG MOVE -5S"); }
             }
             joy_last = d;
@@ -140,7 +181,7 @@ static void step(u32 btn_edge, u32 sw)
             angle_mdeg += (int64_t)gyro_z_mdps(g.z) * (int64_t)(t - gyro_last_us) / 1000000;
             gyro_last_us = t;
         }
-        if (llabs(angle_mdeg - GYRO_TARGET_MDEG) <= GYRO_TOL_MDEG) {
+        if (llabs(llabs(angle_mdeg) - (int64_t)gyro_target_deg * 1000) <= GYRO_TOL_MDEG) {
             if (!hold_start_ms) hold_start_ms = now;
             else if (now - hold_start_ms >= GYRO_HOLD_MS) next_stage();
         } else hold_start_ms = 0;
@@ -174,28 +215,33 @@ static void draw(void)
         break;
     case ST_KEYPAD:
         snprintf(l[0], 24, "1/4 KEYPAD");
-        snprintf(l[1], 24, "TYPE %c %c %c %c", KEY_CODE[0], KEY_CODE[1], KEY_CODE[2], KEY_CODE[3]);
+        if (key_bin)
+            snprintf(l[1], 24, "%c%c%c%c %c%c%c%c = HEX",
+                     (key_val&0x80)?'1':'0', (key_val&0x40)?'1':'0', (key_val&0x20)?'1':'0', (key_val&0x10)?'1':'0',
+                     (key_val&0x08)?'1':'0', (key_val&0x04)?'1':'0', (key_val&0x02)?'1':'0', (key_val&0x01)?'1':'0');
+        else
+            snprintf(l[1], 24, "TYPE %c %c %c %c", key_code[0], key_code[1], key_code[2], key_code[3]);
         snprintf(l[2], 24, "ENTRY: %s", entry);
         snprintf(l[3], 24, "BTN1 = CLEAR");
         break;
     case ST_SWITCH:
         snprintf(l[0], 24, "2/4 SWITCHES");
-        snprintf(l[1], 24, "SET SW3-0=%c%c%c%c", (SW_TARGET&8)?'1':'0', (SW_TARGET&4)?'1':'0',
-                 (SW_TARGET&2)?'1':'0', (SW_TARGET&1)?'1':'0');
+        if (sw_hex) snprintf(l[1], 24, "SET SW = HEX %X", sw_target);
+        else        snprintf(l[1], 24, "SET SW = DEC %d", sw_target);
         snprintf(l[2], 24, "NOW: %c%c%c%c", (sw&8)?'1':'0', (sw&4)?'1':'0', (sw&2)?'1':'0', (sw&1)?'1':'0');
         snprintf(l[3], 24, "BTN0 = LOCK IN");
         break;
     case ST_JOY:
         snprintf(l[0], 24, "3/4 JOYSTICK");
-        snprintf(l[1], 24, "MOVE: %c %c %c %c", dir_char(JOY_SEQ[0]), dir_char(JOY_SEQ[1]),
-                 dir_char(JOY_SEQ[2]), dir_char(JOY_SEQ[3]));
+        snprintf(l[1], 24, "MOVE: %c %c %c %c", dir_char(joy_seq[0]), dir_char(joy_seq[1]),
+                 dir_char(joy_seq[2]), dir_char(joy_seq[3]));
         snprintf(l[2], 24, "DONE %d/4", joy_idx);
         snprintf(l[3], 24, "BACK TO CENTER");
         break;
     case ST_GYRO:
         snprintf(l[0], 24, "4/4 GYRO");
-        snprintf(l[1], 24, "TURN BOX 90 DEG");
-        snprintf(l[2], 24, "ANGLE %ld DEG", (long)(angle_mdeg / 1000));
+        snprintf(l[1], 24, "TURN BOX %d DEG", gyro_target_deg);
+        snprintf(l[2], 24, "ANGLE %ld DEG", (long)(llabs(angle_mdeg) / 1000));
         snprintf(l[3], 24, gyro_ok ? "HOLD STEADY 1S" : "BTN2 = SKIP");
         break;
     case ST_WIN:
