@@ -1,0 +1,4 @@
+puts [get_bd_ports]
+/DDR_addr /DDR_ba /DDR_cas_n /DDR_ck_n /DDR_ck_p /DDR_cke /DDR_cs_n /DDR_dm /DDR_dq /DDR_dqs_n /DDR_dqs_p /DDR_odt /DDR_ras_n /DDR_reset_n /DDR_we_n /FIXED_IO_ddr_vrn /FIXED_IO_ddr_vrp /FIXED_IO_mio /FIXED_IO_ps_clk /FIXED_IO_ps_porb /FIXED_IO_ps_srstb /btns_4bits /kypd_col /kypd_row /leds_4bits /oled_ctl /oled_sclk /oled_spi_io0_i /oled_spi_io0_o /oled_spi_io0_t /oled_spi_io1_i /oled_spi_io1_o /oled_spi_io1_t /oled_spi_sck_i /oled_spi_sck_o /oled_spi_sck_t /oled_spi_ss_i /oled_spi_ss_o /oled_spi_ss_t /spi_rtl_0_io0_i /spi_rtl_0_io0_o /spi_rtl_0_io0_t /spi_rtl_0_io1_i /spi_rtl_0_io1_o /spi_rtl_0_io1_t /spi_rtl_0_sck_i /spi_rtl_0_sck_o /spi_rtl_0_sck_t /spi_rtl_0_ss_i /spi_rtl_0_ss_o /spi_rtl_0_ss_t /ssd_out /sws_4bits
+puts [get_bd_intf_ports]
+/DDR /FIXED_IO /oled_spi /spi_rtl_0
