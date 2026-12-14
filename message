@@ -18,3 +18,85 @@ foreach p {oled_spi jstk_spi} {
 }
 validate_bd_design
 save_bd_design
+
+
+
+Implementation
+Design Initialization
+[Common 17-69] Command failed: 'Y7' is not a valid site or package pin name. ["/home/user/Downloads/puzzlebox/puzzlebox_zybo_z7.xdc":133]
+
+Place Design
+[Place 30-58] IO placement is infeasible. Number of unplaced IO Ports (4) is greater than number of available sites (0).
+The following are banks with available pins: 
+ IO Group: 0 with : SioStd: LVCMOS18   VCCO = 1.8 Termination: 0  TermDir:  Out  RangeId: 1 Drv: 12  has only 0 sites available on device, but needs 4 sites.
+	Term: ssd_out[0]
+	Term:  ssd_out[1]
+	Term:  ssd_out[2]
+	Term:  and ssd_out[3]
+
+
+
+[Place 30-374] IO placer failed to find a solution
+Below is the partial placement that can be analyzed to see if any constraint modifications will make the IO placement problem easier to solve.
+
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+|                                                                     IO Placement : Bank Stats                                                                           |
++----+-------+-------+------------------------------------------------------------------------+------------------------------------------+--------+--------+--------+-----+
+| Id | Pins  | Terms |                               Standards                                |                IDelayCtrls               |  VREF  |  VCCO  |   VR   | DCI |
++----+-------+-------+------------------------------------------------------------------------+------------------------------------------+--------+--------+--------+-----+
+|  0 |     0 |     0 |                                                                        |                                          |        |        |        |     |
+| 13 |     0 |     0 |                                                                        |                                          |        |        |        |     |
+| 34 |    50 |    19 | LVCMOS33(19)                                                           |                                          |        |  +3.30 |    YES |     |
+| 35 |    50 |    17 | LVCMOS33(17)                                                           |                                          |        |  +3.30 |    YES |     |
++----+-------+-------+------------------------------------------------------------------------+------------------------------------------+--------+--------+--------+-----+
+|    |   100 |    36 |                                                                        |                                          |        |        |        |     |
++----+-------+-------+------------------------------------------------------------------------+------------------------------------------+--------+--------+--------+-----+
+
+IO Placement:
++--------+----------------------+-----------------+----------------------+----------------------+----------------------+
+| BankId |             Terminal | Standard        | Site                 | Pin                  | Attributes           |
++--------+----------------------+-----------------+----------------------+----------------------+----------------------+
+| 34     | btns_4bits[1]        | LVCMOS33        | IOB_X0Y1             | P16                  |                      |
+|        | btns_4bits[3]        | LVCMOS33        | IOB_X0Y36            | Y16                  |                      |
+|        | jstk_spi_io0_io      | LVCMOS33        | IOB_X0Y39            | T15                  |                      |
+|        | jstk_spi_io1_io      | LVCMOS33        | IOB_X0Y38            | P14                  |                      |
+|        | jstk_spi_sck_io      | LVCMOS33        | IOB_X0Y37            | R14                  | *                    |
+|        | jstk_spi_ss_io[0]    | LVCMOS33        | IOB_X0Y40            | T14                  |                      |
+|        | oled_ctl[0]          | LVCMOS33        | IOB_X0Y43            | V13                  |                      |
+|        | oled_ctl[1]          | LVCMOS33        | IOB_X0Y31            | U17                  |                      |
+|        | oled_ctl[2]          | LVCMOS33        | IOB_X0Y10            | T17                  |                      |
+|        | oled_ctl[3]          | LVCMOS33        | IOB_X0Y35            | Y17                  |                      |
+|        | oled_spi_io0_io      | LVCMOS33        | IOB_X0Y13            | W16                  |                      |
+|        | oled_spi_ss_io[0]    | LVCMOS33        | IOB_X0Y42            | V12                  |                      |
+|        | ssd_out[4]           | LVCMOS33        | IOB_X0Y34            | W14                  |                      |
+|        | ssd_out[5]           | LVCMOS33        | IOB_X0Y33            | Y14                  |                      |
+|        | ssd_out[6]           | LVCMOS33        | IOB_X0Y46            | T12                  |                      |
+|        | ssd_out[7]           | LVCMOS33        | IOB_X0Y45            | U12                  |                      |
+|        | sws_4bits[1]         | LVCMOS33        | IOB_X0Y2             | P15                  |                      |
+|        | sws_4bits[2]         | LVCMOS33        | IOB_X0Y41            | W13                  |                      |
+|        | sws_4bits[3]         | LVCMOS33        | IOB_X0Y32            | T16                  |                      |
++--------+----------------------+-----------------+----------------------+----------------------+----------------------+
+| 35     | btns_4bits[0]        | LVCMOS33        | IOB_X0Y75            | K18                  |                      |
+|        | btns_4bits[2]        | LVCMOS33        | IOB_X0Y80            | K19                  |                      |
+|        | kypd_col[0]          | LVCMOS33        | IOB_X0Y58            | N15                  |                      |
+|        | kypd_col[1]          | LVCMOS33        | IOB_X0Y56            | L14                  |                      |
+|        | kypd_col[2]          | LVCMOS33        | IOB_X0Y52            | K16                  |                      |
+|        | kypd_col[3]          | LVCMOS33        | IOB_X0Y60            | K14                  |                      |
+|        | kypd_row[0]          | LVCMOS33        | IOB_X0Y57            | N16                  |                      |
+|        | kypd_row[1]          | LVCMOS33        | IOB_X0Y55            | L15                  |                      |
+|        | kypd_row[2]          | LVCMOS33        | IOB_X0Y51            | J16                  |                      |
+|        | kypd_row[3]          | LVCMOS33        | IOB_X0Y59            | J14                  |                      |
+|        | leds_4bits[0]        | LVCMOS33        | IOB_X0Y54            | M14                  |                      |
+|        | leds_4bits[1]        | LVCMOS33        | IOB_X0Y53            | M15                  |                      |
+|        | leds_4bits[2]        | LVCMOS33        | IOB_X0Y99            | G14                  |                      |
+|        | leds_4bits[3]        | LVCMOS33        | IOB_X0Y93            | D18                  |                      |
+|        | oled_spi_io1_io      | LVCMOS33        | IOB_X0Y50            | J15                  |                      |
+|        | oled_spi_sck_io      | LVCMOS33        | IOB_X0Y62            | H15                  |                      |
+|        | sws_4bits[0]         | LVCMOS33        | IOB_X0Y61            | G15                  | *                    |
++--------+----------------------+-----------------+----------------------+----------------------+----------------------+
+
+
+[Place 30-99] Placer failed with error: 'IO Clock Placer failed'
+Please review all ERROR, CRITICAL WARNING, and WARNING messages during placement to understand the cause for failure.
+
+[Common 17-69] Command failed: Placer could not place all instances
